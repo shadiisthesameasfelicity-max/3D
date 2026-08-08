@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Earth</title>
+    <style>
+        * { 
+            margin:0; 
+            padding:0; 
+        }
+        body { 
+            overflow:hidden; 
+        }
+        canvas { 
+            display:block; 
+        }
+    </style>
+</head>
+<body>
+
+<script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias:true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const stars = new THREE.Points(
+        new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(15000*3).map(() => THREE.MathUtils.randFloatSpread(2000)), 3)),
+        new THREE.PointsMaterial({ color:0xffffff, size:1.5 })
+    );
+    scene.add(stars);
+
+    const earthGeo = new THREE.SphereGeometry(2, 64, 64);
+    const earthMat = new THREE.MeshPhongMaterial({
+        map: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg'),
+        bumpMap: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_normal_2048.jpg'),
+        bumpScale: 0.05,
+        specularMap: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_specular_2048.jpg'),
+        specular: new THREE.Color('grey'),
+        shininess: 10
+    });
+    const earth = new THREE.Mesh(earthGeo, earthMat);
+    scene.add(earth);
+
+    const clouds = new THREE.Mesh(
+        new THREE.SphereGeometry(2.02, 64, 64),
+        new THREE.MeshPhongMaterial({
+            map: new THREE.TextureLoader().load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_clouds_1024.png'),
+            transparent: true, opacity: 0.8
+        })
+    );
+    earth.add(clouds);
+
+    const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    sunLight.position.set(5, 3, 5);
+    scene.add(sunLight);
+    scene.add(new THREE.AmbientLight(0x333333));
+
+    camera.position.z = 6;
+
+    let rotX = 0;
+    let rotY = 0;
+
+    const key = 'earthFree';
+    setInterval(() => {
+        try {
+            const last = Object.values(JSON.parse(localStorage.getItem(key)||'{}')).pop();
+            if (last) { rotX = last.x; rotY = last.y; }
+        } catch(e) {}
+    }, 50);
+
+    function save() {
+        try {
+            let d = JSON.parse(localStorage.getItem(key)||'{}');
+            d[Date.now()] = { x: rotX, y: rotY };
+            localStorage.setItem(key, JSON.stringify(d));
+        } catch(e) {}
+    }
+
+    document.addEventListener('mousemove', e => {
+        rotX = (e.clientY / innerHeight - 0.5) * Math.PI * 1.8; 
+        rotY = (e.clientX / innerWidth  - 0.5) * Math.PI * 3
+        save();
+    });
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        earth.rotation.x = rotX;
+        earth.rotation.y = rotY;
+        clouds.rotation.y = rotY + 0.001;
+
+        rotY += 0.0015;
+
+        save();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = innerWidth/innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+    });
+</script>
+</body>
+</html>
